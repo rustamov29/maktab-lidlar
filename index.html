@@ -90,6 +90,10 @@ label small{font-weight:500}
 @media(max-width:1100px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.met{padding:14px}.met small{display:none}}
 .empty{text-align:center;padding:28px 12px;color:var(--mut)}
+.gate{max-width:440px;margin:8vh auto 0;padding:24px}
+.gate h2{margin:0 0 6px}
+.gate input{margin:14px 0 12px;font-size:18px;letter-spacing:.02em}
+.gerr{color:light-dark(#c42b32,#ff7b80);font-weight:600;margin:10px 0 0}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 
 /* item lists */
@@ -311,6 +315,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
   <main class="main" id="main">
    <div id="load" class="empty"><b>Yuklanmoqda…</b>Ma'lumotlar olinmoqda.</div>
    <div id="note" class="panel" style="margin-bottom:16px;background:var(--warnbg);border-color:transparent" hidden></div>
+   <div id="fbInit" class="panel" style="margin-bottom:16px;border-color:var(--acc)" hidden></div>
 
    <section id="p-bosh" hidden>
     <div class="phd">
@@ -395,7 +400,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
     <div class="phd"><div><h1>Sozlamalar</h1><p class="sub">Ism, bo'lim nomlari va ma'lumotlar</p></div></div>
     <div class="g2">
      <div class="panel"><h2>Siz haqingizda</h2><label>Ismingiz<input id="myName" class="live" placeholder="Masalan: Aziz" autocomplete="off"></label><p class="hint">Qo'ng'iroq tarixida kim qilgani ko'rinadi. Faqat shu qurilmada saqlanadi.</p></div>
-     <div class="panel"><h2>Ma'lumotlar</h2><div class="btns"><button class="btn" data-act="add">+ Maktab qo'shish</button><button class="btn" data-act="imp">Ro'yxat qo'shish</button><button class="btn" data-act="tsv">Jadvalga nusxa</button><button class="btn" data-act="json">Zaxira nusxa</button></div><p class="hint" id="sMode"></p></div>
+     <div class="panel"><h2>Ma'lumotlar</h2><div class="btns"><button class="btn" data-act="add">+ Maktab qo'shish</button><button class="btn" data-act="imp">Ro'yxat qo'shish</button><button class="btn" data-act="tsv">Jadvalga nusxa</button><button class="btn" data-act="json">Zaxira nusxa</button><button class="btn" data-act="team" id="sTeam" hidden>Jamoa kodini almashtirish</button></div><p class="hint" id="sMode"></p></div>
     </div>
     <div class="panel"><h2>Bo'lim nomlari</h2><p class="hint" style="margin:-6px 0 14px">Nomni o'zgartirsangiz, hamma joyda yangilanadi. Bo'sh qoldirsangiz, asl nomi qaytadi.</p><div id="lblGrid" class="lblgrid"></div></div>
    </section>
@@ -480,7 +485,8 @@ const MON=['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','de
 const MONF=['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
 const WDF=['Yakshanba','Dushanba','Seshanba','Chorshanba','Payshanba','Juma','Shanba'],WD=['Du','Se','Ch','Pa','Ju','Sh','Ya'];
 const PAGES=['bosh','lidlar','qongiroq','kalendar','hisobot','sozlamalar'];
-const LSK='maktab-lidlar-v1',UIK='maktab-lidlar-ui',CFK='maktab-lidlar-cfg',NMK='maktab-lidlar-name',D=864e5;
+const LSK='maktab-lidlar-v1',UIK='maktab-lidlar-ui',CFK='maktab-lidlar-cfg',NMK='maktab-lidlar-name',TCK='maktab-lidlar-team',D=864e5;
+let fbOn=false,fbMod=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -522,7 +528,7 @@ const allLog=()=>{const a=[];for(const l of leads.values())for(const e of l.log)
 /* storage */
 const wq={};
 function write(id,fn){const p=(wq[id]||Promise.resolve()).then(fn).catch(fail);wq[id]=p;return p}
-function fail(e){const c=e&&e.code;toast(c==='quota_exceeded'?"Joy tugadi: saqlanmadi.":['invalid_argument','not_granted','revoked'].includes(c)?"Saqlab bo'lmadi: o'zgartirish huquqi yo'q yoki ulanish uzildi.":"Saqlashda xato. Qayta urinib ko'ring.")}
+function fail(e){const c=e&&e.code;toast(c==='quota_exceeded'||c==='resource-exhausted'?"Joy tugadi: saqlanmadi.":['invalid_argument','not_granted','revoked','permission-denied','unauthenticated'].includes(c)?"Saqlab bo'lmadi: o'zgartirish huquqi yo'q yoki ulanish uzildi.":"Saqlashda xato. Qayta urinib ko'ring.")}
 const saveLocal=()=>ls.set(LSK,[...leads.values()]);
 const body=l=>{const{id,...b}=l;return b};
 function patch(id,f){const l=leads.get(id);if(!l)return;Object.assign(l,f);if(mode==='db')write(id,()=>db.doc('leads/'+id).update(f));else saveLocal();render()}
@@ -531,28 +537,68 @@ function remove(id){leads.delete(id);if(mode==='db')write(id,()=>db.doc('leads/'
 function saveCfg(){const data={labels:{...cfg.labels}};if(mode==='db')write('__cfg',()=>db.doc('config/main').set(data));else ls.set(CFK,data)}
 
 function note(msg){$('note').textContent=msg;$('note').hidden=!msg}
-function modeTxt(){const ok=mode==='db';$('mDot').classList.toggle('off',!ok);$('mTxt').textContent=ok?'Umumiy bazada saqlanmoqda':mode==='local'?'Faqat shu brauzerda':'Yuklanmoqda…';
- $('sMode').textContent=ok?"Ma'lumotlar umumiy bazada: telefon va kompyuterda bir xil ko'rinadi.":"Ma'lumotlar shu brauzerda saqlanadi. Boshqa kompyuterga o'tkazish uchun «Zaxira nusxa»ni oling va u yerda «Ro'yxat qo'shish»ga qo'ying."}
-function setLoaded(){if(loaded)return;loaded=true;$('load').hidden=true;show(page)}
+function modeTxt(){const ok=mode==='db';$('sTeam').hidden=!fbOn;$('sTeam').textContent=ok?'Jamoa kodini almashtirish':'Umumiy bazaga kirish';$('mDot').classList.toggle('off',!ok);$('mTxt').textContent=ok?'Umumiy bazada saqlanmoqda':mode==='local'?'Faqat shu brauzerda':'Yuklanmoqda…';
+ $('sMode').textContent=ok?"Ma'lumotlar umumiy bazada: shu sahifani ochgan hamma bir xil ma'lumotni ko'radi, o'zgarishlar darhol hammada yangilanadi.":"Ma'lumotlar shu brauzerda saqlanadi. Boshqa kompyuterga o'tkazish uchun «Zaxira nusxa»ni oling va u yerda «Ro'yxat qo'shish»ga qo'ying."}
+function setLoaded(){if(loaded)return;loaded=true;$('load').hidden=true;modeTxt();show(page)}
 function local(msg){mode='local';cfg=ls.get(CFK,{labels:{}});if(!cfg||typeof cfg.labels!=='object')cfg={labels:{}};const a=ls.get(LSK,null);leads=new Map((Array.isArray(a)?a:[]).filter(x=>x&&x.id).map(x=>[String(x.id),norm(String(x.id),x)]));note(msg||'');modeTxt();fillLabels();setLoaded();render();if(a===null)loadSeed()}
 function loadSeed(){const s=document.createElement('script');s.src='seed.js';s.onload=()=>{if(leads.size||!Array.isArray(window.SEED))return;const now=Date.now();window.SEED.forEach((x,i)=>{if(!x||!x.name)return;const id=String(x.id||'s'+pad(i+1));leads.set(id,norm(id,Object.assign({n:i+1,created:now,updated:now},x)))});saveLocal();render()};document.head.appendChild(s)}
-async function boot(){
- const c=window.claude;
- if(!c||typeof c.use!=='function'){local();return}
- noteT=setTimeout(()=>note(loaded?"Ma'lumotlar eskirgan bo'lishi mumkin: baza hali javob bermadi.":"Ma'lumotlar hali yuklanmadi. Internetni tekshiring."),10000);
- let d=null;try{d=await c.use('db')}catch(e){}
- if(!d){clearTimeout(noteT);local("Umumiy bazaga ulanib bo'lmadi: o'zgarishlar faqat shu brauzerda saqlanadi.");return}
+const waitNote=()=>{clearTimeout(noteT);noteT=setTimeout(()=>note(loaded?"Ma'lumotlar eskirgan bo'lishi mumkin: baza hali javob bermadi.":"Ma'lumotlar hali yuklanmadi. Internetni tekshiring."),10000)};
+let fresh0=false;
+function attach(d){
  db=d;mode='db';modeTxt();
  db.collection('leads').onSnapshot(s=>{
   const fresh=!s.metadata.fromCache;
-  if(fresh){clearTimeout(noteT);note('')}
+  if(fresh){clearTimeout(noteT);note('');fresh0=true}
   if(!fresh&&s.empty&&!loaded)return;
-  if(loaded&&!s.docChanges().length)return;
+  if(loaded&&!s.docChanges().length){if(fresh)render();return}
   leads=new Map(s.docs.filter(x=>x.exists).map(x=>[x.id,norm(x.id,x.data())]));
   setLoaded();render();
- },e=>{clearTimeout(noteT);note("Bazaga ulanib bo'lmadi. Sahifani keyinroq qayta oching.");setLoaded();render()});
+ },e=>{clearTimeout(noteT);if(fbOn&&e&&e.code==='permission-denied'){denied();return}note("Bazaga ulanib bo'lmadi. Sahifani keyinroq qayta oching.");setLoaded();render()});
  db.doc('config/main').onSnapshot(s=>{const v=s.exists?s.data():null;if(v&&v.labels&&typeof v.labels==='object')cfg={labels:{...v.labels}};else if(!s.metadata.fromCache)cfg={labels:{}};fillLabels();if(loaded)render()},()=>{});
 }
+async function boot(){
+ const c=window.claude;
+ if(!c||typeof c.use!=='function'){fbBoot();return}
+ waitNote();
+ let d=null;try{d=await c.use('db')}catch(e){}
+ if(!d){clearTimeout(noteT);local("Umumiy bazaga ulanib bo'lmadi: o'zgarishlar faqat shu brauzerda saqlanadi.");return}
+ attach(d);
+}
+
+/* Firebase (GitHub versiyasi) */
+async function fbBoot(){
+ try{fbMod=await import('./fb.js')}catch(e){fbMod=null}
+ fbOn=!!(fbMod&&fbMod.ready&&fbMod.ready());
+ if(!fbOn){local();return}
+ const code=ls.get(TCK,'');
+ if(code)fbConnect(code);else askCode('');
+}
+async function fbConnect(code){
+ mode='load';modeTxt();const L=$('load');L.className='empty';L.innerHTML="<b>Yuklanmoqda…</b>Umumiy bazaga ulanmoqda.";L.hidden=false;
+ waitNote();
+ setTimeout(()=>{if(loaded||mode==='gate'||mode==='local')return;clearTimeout(noteT);note('');$('mDot').classList.add('off');$('mTxt').textContent="Ulanib bo'lmadi";L.className='panel gate';L.innerHTML=`<h2>Umumiy bazaga ulanib bo'lmayapti</h2><p class="hint">Internetni tekshiring va qayta urinib ko'ring. Kod noto'g'ri bo'lishi ham mumkin.</p><div class="btns" style="margin-top:14px"><button class="btn pri" data-act="reload">Qayta urinish</button><button class="btn" data-act="team">Boshqa kod kiritish</button><button class="btn" data-act="offline">Faqat shu brauzerda ishlash</button></div>`},15000);
+ let d=null;try{d=await fbMod.connect(code)}catch(e){}
+ if(!d){clearTimeout(noteT);local("Umumiy bazaga ulanib bo'lmadi (internet yoki sozlama). Hozircha o'zgarishlar faqat shu brauzerda saqlanadi.");return}
+ attach(d);
+}
+function denied(){ls.set(TCK,'');if(loaded){location.reload();return}askCode("Kod noto'g'ri. Qaytadan kiriting.")}
+function askCode(msg){
+ mode='gate';modeTxt();const L=$('load');L.hidden=false;L.className='panel gate';
+ L.innerHTML=`<form id="gateF" novalidate><h2>Jamoa kodi</h2><p class="hint">Umumiy bazaga kirish uchun jamoa kodini kiriting. Kod shu brauzerda eslab qolinadi, keyingi safar so'ralmaydi.</p>${msg?`<p class="gerr">${esc(msg)}</p>`:''}<input id="gateC" class="live" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Jamoa kodi"><div class="btns"><button class="btn pri">Kirish</button><button type="button" class="btn" id="gateL">Faqat shu brauzerda ishlash</button></div></form>`;
+ $('gateC').focus();
+ $('gateL').addEventListener('click',()=>{L.className='empty';L.innerHTML='';local()});
+ $('gateF').addEventListener('submit',e=>{e.preventDefault();const v=$('gateC').value.trim();
+  if(!v||v.length>200||v.includes('/')||v==='.'||v==='..'){askCode("Kodni to'g'ri kiriting (unda / belgisi bo'lmasin).");return}
+  ls.set(TCK,v);fbConnect(v)});
+}
+async function fbInit(btn){
+ if(btn)btn.disabled=true;
+ let rows=ls.get(LSK,null);rows=Array.isArray(rows)?rows.filter(x=>x&&x.id):[];
+ if(!rows.length){await new Promise(r=>{const s=document.createElement('script');s.src='seed.js';s.onload=s.onerror=r;document.head.appendChild(s)});const now=Date.now();rows=(Array.isArray(window.SEED)?window.SEED:[]).filter(x=>x&&x.name).map((x,i)=>Object.assign({n:i+1,created:now,updated:now},x,{id:String(x.id||'s'+pad(i+1))}))}
+ if(!rows.length){if(btn)btn.disabled=false;toast("Yuklash uchun ma'lumot topilmadi");return}
+ for(const x of rows){const id=String(x.id);create(norm(id,x))}
+ const c=ls.get(CFK,null);if(c&&c.labels&&typeof c.labels==='object'&&Object.keys(c.labels).length){cfg={labels:{...c.labels}};saveCfg();fillLabels()}
+ toast(`${rows.length} ta maktab umumiy bazaga yuklandi`)}
 
 /* routing */
 function show(p){if(!PAGES.includes(p))p='bosh';const changed=p!==page;page=p;
@@ -565,6 +611,10 @@ function go(p){if(location.hash.slice(1)===p)show(p);else location.hash=p}
 /* render */
 function render(){
  const c=counts(),due=[...leads.values()].filter(isDue).length;
+ const fi=$('fbInit'),showFi=fbOn&&mode==='db'&&loaded&&fresh0&&!c.all;
+ if(showFi&&fi.hidden){const a=ls.get(LSK,null),n=Array.isArray(a)&&a.length?a.length:0;
+  fi.innerHTML=`<h2>Umumiy baza hozircha bo'sh</h2><p class="hint" style="margin:0 0 12px">${n?`Shu kompyuterdagi ${n} ta maktabni natijalari bilan umumiy bazaga yuklang.`:"Boshlang'ich 38 ta maktab ro'yxatini umumiy bazaga yuklang."} Buni faqat bir marta, asosiy kompyuterda qiling: keyin boshqa kompyuterlarda shu ma'lumot ko'rinadi.</p><button class="btn pri" data-act="fbinit">Umumiy bazaga yuklash</button>`}
+ fi.hidden=!showFi;
  $('nLid').textContent=loaded?c.all:'';
  $('nCal').textContent=due||'';$('nCal').classList.toggle('hot',!!due);
  if(!loaded)return;
@@ -859,7 +909,11 @@ function act(a,el){
  else if(a==='rep')showText('Hisobot',"Telegram yoki boshqa joyga yuborish uchun nusxa oling.",report());
  else if(a==='tsv')showText('Jadvalga nusxa',"Nusxa olib, Excel yoki Google Sheets'ga qo'ying — ustunlarga o'zi bo'linadi.",tsv());
  else if(a==='json')showText('Zaxira nusxa',"Bu matnni xavfsiz joyda saqlang: unda barcha maktablar, natijalar va izohlar bor.",JSON.stringify(sorted([...leads.values()]),null,1));
- else if(a==='qstart'){qStart(el.dataset.src||'new');go('qongiroq')}}
+ else if(a==='qstart'){qStart(el.dataset.src||'new');go('qongiroq')}
+ else if(a==='fbinit')fbInit(el);
+ else if(a==='team'){ls.set(TCK,'');location.reload()}
+ else if(a==='reload')location.reload();
+ else if(a==='offline'){const L=$('load');L.className='empty';L.innerHTML='';local()}}
 
 /* shared events */
 const main=$('main');

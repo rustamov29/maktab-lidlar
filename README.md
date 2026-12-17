@@ -7,5 +7,8 @@ Sayt: https://rustamov29.github.io/maktab-lidlar/
 - `index.html` — butun sayt (bosh sahifa, lidlar, qo'ng'iroq rejimi, kalendar, hisobotlar, sozlamalar).
 - `seed.js` — boshlang'ich 38 ta maktab. Sayt birinchi marta ochilganda shu ro'yxat yuklanadi.
 
-Ma'lumotlar har bir brauzerning o'zida saqlanadi. Boshqa kompyuterga o'tkazish uchun
-Sozlamalar → «Zaxira nusxa» matnini olib, u yerda «Ro'yxat qo'shish»ga qo'ying.
+- `fb.js` — umumiy baza (Firebase Firestore) ulanishi. Bu qiymatlar maxfiy emas.
+
+Ma'lumotlar umumiy bazada saqlanadi: sahifani ochgan hamma bir xil ma'lumotni ko'radi,
+o'zgarishlar darhol hammada yangilanadi. Birinchi kirishda jamoa kodi so'raladi
+(kod Firestore qoidalarida turadi, bu repoda yo'q).
