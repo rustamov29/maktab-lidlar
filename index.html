@@ -52,7 +52,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sfoot{margin-top:auto;padding:12px;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--call);flex:none}
 .dot.off{background:var(--warn)}
-.main{padding:28px clamp(16px,3vw,40px) 64px;width:100%;max-width:1280px}
+.main{padding:28px clamp(16px,2.5vw,40px) 64px;width:100%;min-width:0}
 .phd{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
 h1{margin:0;font-size:clamp(28px,3.4vw,36px);line-height:1.08;font-weight:700;letter-spacing:-.01em}
 .sub{color:var(--mut);margin:4px 0 0}
@@ -108,7 +108,7 @@ label small{font-weight:500}
 .fr b{text-align:right;font-variant-numeric:tabular-nums}
 
 /* leads page */
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 2px 10px}
 .chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;white-space:nowrap}
 .chip:hover{border-color:var(--mut)}
 .chip b{font-variant-numeric:tabular-nums;color:var(--mut)}
@@ -640,7 +640,7 @@ function rLidlar(){
   out.innerHTML=`<div class="board">${KS.map(k=>{const it=a.filter(l=>l.status===k);return`<section class="col s-${k}" data-col="${k}" id="col-${k}" data-list="1"><h3>${pill(k)}<span class="mut">${it.length}</span></h3>${it.map(l=>card(l,dm,1)).join('')||'<p>Bu yerga sudrab tashlang</p>'}</section>`}).join('')}</div>`;
   out.querySelector('.board').scrollLeft=sl;return}
  const b=ui.f==='all'?a:ui.f==='due'?a.filter(isDue):a.filter(l=>l.status===ui.f);lastIds=b.map(l=>l.id);
- out.innerHTML=b.length?`<div class="cards" data-list="1">${b.map(l=>card(l,dm)).join('')}</div>`:`<div class="panel empty"><b>Bo'sh</b>${$('q').value.trim()?"Qidiruv bo'yicha hech narsa topilmadi.":"Bu bo'limda hozircha maktab yo'q."}</div>`}
+ out.innerHTML=b.length?`<div class="cards" data-list="1">${b.map(l=>card(l,dm)).join('')}</div>`:`<div class="panel empty"><b>Bo'sh</b>${$('q').value.trim()?(a.length&&ui.f!=='all'?`Bu bo'limda topilmadi, boshqa bo'limlarda ${a.length} ta bor.<p style="margin:14px 0 0"><button class="btn pri" data-lf="all">Hammasini ko'rsatish</button></p>`:"Qidiruv bo'yicha hech narsa topilmadi."):"Bu bo'limda hozircha maktab yo'q."}</div>`}
 
 /* Qo'ng'iroq rejimi */
 const QSRC=[['new'],['noanswer'],['noreply'],['due',"Bugungi reja"],['all','Hammasi']];
